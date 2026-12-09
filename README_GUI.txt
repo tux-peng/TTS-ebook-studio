@@ -27,6 +27,8 @@ The converter cache identifies both endpoint and voice.
 
 Optional: install m4b-tool for merged, chapter-marked M4B audiobooks.
 The GUI offers SPX chapter export at 32k by default, WAV, MP3, and M4B.
+End-of-chapter silence defaults to 4 seconds; set 0 to disable (CLI: --chapter-silence 0).
+The setting is saved and changing it rebuilds chapter audio from reusable speech chunks.
 Cancel safely; successful chunk files are cached for reuse.
 
 Direct backend command example:

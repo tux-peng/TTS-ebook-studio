@@ -96,6 +96,38 @@ class CacheTests(unittest.TestCase):
         self.assertEqual(self.tts.call_count, 2)
         self.assertEqual(self.merge.call_count, 1)
 
+    def test_chapter_silence_rebuilds_without_tts(self):
+        self.run_cli('--assemble-m4b')
+        paths = sorted(self.out.glob('*.wav'))
+        self.assertEqual(len(paths), 2)
+        def frames(path):
+            with wave.open(str(path), 'rb') as w:
+                return w.getnframes(), w.getframerate(), w.readframes(w.getnframes())
+        default = [frames(p) for p in paths]
+        for count, rate, data in default:
+            self.assertGreater(count, rate * 4)
+            self.assertEqual(data[-rate * 4 * 2:], bytes(rate * 4 * 2))
+        self.run_cli('--assemble-m4b', '--chapter-silence', '1.5')
+        self.assertEqual(self.tts.call_count, 2)
+        self.assertEqual(self.merge.call_count, 2)
+        for path, (count, rate, _) in zip(paths, default):
+            self.assertEqual(frames(path)[0], count - round(rate * 2.5))
+        self.run_cli('--assemble-m4b', '--chapter-silence', '0')
+        self.assertEqual(self.tts.call_count, 2)
+        self.assertEqual(self.merge.call_count, 3)
+        for path, (count, rate, _) in zip(paths, default):
+            self.assertEqual(frames(path)[0], count - rate * 4)
+        self.run_cli('--assemble-m4b', '--chapter-silence', '0')
+        self.assertEqual(self.merge.call_count, 3)
+        with self.assertRaisesRegex(ValueError, 'stale or unverified'):
+            self.run_cli('--assemble-only', '--chapter-silence', '2')
+
+    def test_invalid_chapter_silence(self):
+        for value in ('-1', '61', 'nan', 'inf'):
+            with self.subTest(value=value), self.assertRaises(SystemExit):
+                self.run_cli('--chapter-silence', value)
+        self.assertEqual(self.tts.call_count, 0)
+
     def test_text_edit_and_unchanged_cache(self):
         self.run_cli()
         self.run_cli()

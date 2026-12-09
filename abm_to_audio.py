@@ -86,7 +86,9 @@ def wav_info(data):
         return (w.getnchannels(), w.getsampwidth(), w.getframerate(), w.getcomptype())
 
 
-def combine_wavs(chunks, destination):
+def combine_wavs(chunks, destination, silence_seconds=4.0):
+    if not 0 <= silence_seconds <= 60:
+        raise ValueError('Chapter silence must be between 0 and 60 seconds')
     temp = destination.with_suffix('.wav.partial')
     params = None
     try:
@@ -107,6 +109,18 @@ def combine_wavs(chunks, destination):
                         if not frames:
                             break
                         out.writeframesraw(frames)
+            if params is None:
+                raise ValueError('No WAV chunks to combine')
+            # Add PCM silence once, after the final speech chunk. Eight-bit WAV
+            # samples are unsigned (128 is silence); wider samples are signed.
+            channels, width, rate, _ = params
+            remaining = round(rate * silence_seconds)
+            sample = b'\x80' if width == 1 else b'\x00' * width
+            silent_frame = sample * channels
+            while remaining:
+                count = min(remaining, 65536)
+                out.writeframesraw(silent_frame * count)
+                remaining -= count
         temp.replace(destination)
     finally:
         temp.unlink(missing_ok=True)
@@ -248,6 +262,8 @@ def main():
     p.add_argument('--chunk-size', type=int, default=650, help='Maximum characters per request (default: 650)')
     p.add_argument('--format', choices=('wav', 'mp3', 'spx', 'm4b'), default='wav',
                    help='Chapter audio format: WAV, MP3, Speex (.spx), or AAC audiobook (.m4b)')
+    p.add_argument('--chapter-silence', type=float, default=4.0,
+                   help='Seconds of silence appended to each chapter (0-60, default: 4; 0 disables)')
     p.add_argument('--bitrate', default=None,
                    help='Audio bitrate (default: mp3=192k, spx=32k, m4b=64k)')
     p.add_argument('--timeout', type=int, default=300, help='Timeout in seconds per TTS request')
@@ -261,6 +277,8 @@ def main():
     p.add_argument('--m4b-bitrate', default='64k',
                    help='AAC bitrate for the assembled M4B (default: 64k)')
     args = p.parse_args()
+    if not 0 <= args.chapter_silence <= 60:
+        p.error('--chapter-silence must be between 0 and 60 seconds')
     args.engine = args.engine.strip()
     args.voice = args.voice.strip()
     if args.assemble_only:
@@ -304,6 +322,7 @@ def main():
                 'member': member, 'text_sha256': hashlib.sha256(raw_content).hexdigest(),
                 'url': args.url, 'voice': args.voice, 'chunk_size': args.chunk_size,
                 'format': args.format, 'bitrate': bitrate if args.format != 'wav' else None,
+                'chapter_silence': args.chapter_silence,
                 'book_title': meta.get('title', args.archive.stem),
                 'author': meta.get('author', ''), 'chapter_title': title, 'chapter_index': idx,
             }
@@ -340,12 +359,12 @@ def main():
                     temporary.replace(target)
                 chunk_files.append(target)
             if args.format == 'wav':
-                combine_wavs(chunk_files, result)
+                combine_wavs(chunk_files, result, args.chapter_silence)
             else:
                 # Never overwrite a previously exported WAV while encoding another format.
                 with tempfile.TemporaryDirectory(prefix='abm_encode_', dir=output) as tmp_dir:
                     wav_out = Path(tmp_dir) / 'chapter.wav'
-                    combine_wavs(chunk_files, wav_out)
+                    combine_wavs(chunk_files, wav_out, args.chapter_silence)
                     encode_audio(wav_out, result, args.format, bitrate,
                                  meta.get('title', args.archive.stem),
                                  meta.get('author', ''), title, idx)

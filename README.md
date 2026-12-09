@@ -60,6 +60,14 @@ The GUI passes the selected engine and voice explicitly, including when the endp
 
 Existing chapter numbering is unchanged. Select Chapter 0 in the GUI or use `--chapter 0` to generate just the announcement. Selecting an individual book chapter does not generate the announcement. Chapter 0 uses the normal audio cache and is regenerated when the attribution changes. To upgrade a previously converted book, run normal conversion with matching settings to add Chapter 0 and rebuild the merged audiobook; unchanged book chapters can be reused. Assemble-only requires a verified Chapter 0 and never sends TTS requests.
 
+## End-of-chapter silence
+
+The **End-of-chapter silence** setting in the TTS conversion tab defaults to 4 seconds, accepts 0–60 seconds (including fractional seconds), and is remembered between sessions. Set it to zero to disable added silence. The CLI equivalent is `--chapter-silence 4`.
+
+Extra silence is appended once after each complete chapter, including Chapter 0 and the last chapter, before encoding to WAV, MP3, SPX or M4B. It is in addition to any silence returned by the server. Whole-book M4B assembly uses the already-padded chapter files, so it does not add the pause again.
+
+Changing the setting invalidates completed chapter and merged audiobook cache records, while preserving reusable speech chunks. Existing exports from older versions are rebuilt on normal conversion to add the configured silence. Assemble-only requires chapters previously generated with the same silence setting; run normal conversion first if the setting changed. No additional server requests are needed when valid speech chunks are available.
+
 ## Command-line examples
 
     python abm_to_audio.py book.abm --url http://localhost:9000/v1/tts --engine Kokoro --voice af_heart --chapter 0

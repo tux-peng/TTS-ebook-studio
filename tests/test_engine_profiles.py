@@ -30,8 +30,11 @@ class EngineProfileTests(unittest.TestCase):
                 window.url.setText('http://localhost:9001/custom')
                 window._url_edited()
                 window.voice.setCurrentText('custom_voice')
+                self.assertEqual(window.chapter_silence.value(), 4.0)
+                window.chapter_silence.setValue(2.5)
                 window._start()
                 command = runner.call_args.args[0]
+                self.assertEqual(command[command.index('--chapter-silence') + 1], '2.5')
                 self.assertEqual(command[command.index('--engine') + 1], 'Kokoro')
                 self.assertEqual(command[command.index('--voice') + 1], 'custom_voice')
                 self.assertEqual(window._active_engine, 'Kokoro')
@@ -47,4 +50,5 @@ class EngineProfileTests(unittest.TestCase):
                 self.assertEqual(restored.engine.currentText(), 'Kokoro')
                 self.assertEqual(restored.url.text(), 'http://localhost:9001/custom')
                 self.assertEqual(restored.voice.currentText(), 'custom_voice')
+                self.assertEqual(restored.chapter_silence.value(), 2.5)
                 restored.close()

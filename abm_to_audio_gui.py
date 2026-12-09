@@ -15,7 +15,7 @@ from pathlib import Path
 from PyQt6.QtCore import QSettings, QThread, pyqtSignal, Qt
 from PyQt6.QtGui import QDesktopServices
 from PyQt6.QtWidgets import (
-    QApplication, QCheckBox, QComboBox, QFileDialog, QFormLayout,
+    QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFormLayout,
     QGridLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit,
     QMainWindow, QMessageBox, QPlainTextEdit, QProgressBar,
     QPushButton, QSpinBox, QTabWidget, QVBoxLayout, QWidget
@@ -202,6 +202,14 @@ class Window(QMainWindow):
         fr.addWidget(self.bitrate)
         fr.addStretch()
         audio_form.addRow('Chapter output:', format_row)
+        self.chapter_silence = QDoubleSpinBox()
+        self.chapter_silence.setRange(0, 60)
+        self.chapter_silence.setDecimals(1)
+        self.chapter_silence.setSingleStep(0.5)
+        self.chapter_silence.setValue(4.0)
+        self.chapter_silence.setSuffix(' seconds')
+        self.chapter_silence.setToolTip('Extra silence after every chapter, including Chapter 0 and the final chapter. Set to 0 to disable.')
+        audio_form.addRow('End-of-chapter silence:', self.chapter_silence)
         self.chapter = QComboBox()
         self.chapter.addItem('Entire book (all chapters)', None)
         audio_form.addRow('Chapters:', self.chapter)
@@ -265,6 +273,7 @@ class Window(QMainWindow):
         self._switching_engine = False
         for widget, key in ((self.chunk_size, 'chunk_size'), (self.timeout, 'timeout'), (self.retries, 'retries')):
             widget.setValue(int(self.settings.value(key, widget.value())))
+        self.chapter_silence.setValue(self.settings.value('chapter_silence', 4.0, type=float))
         saved_format = str(self.settings.value('format', 'spx'))
         index = self.fmt.findData(saved_format)
         if index >= 0:
@@ -285,6 +294,7 @@ class Window(QMainWindow):
         vals = dict(url=self.url.text(), output_dir=self.output_dir.text(), archive=self.archive.text(),
                     chunk_size=self.chunk_size.value(), timeout=self.timeout.value(), retries=self.retries.value(),
                     format=self.fmt.currentData(), bitrate=self.bitrate.currentText(),
+                    chapter_silence=self.chapter_silence.value(),
                     m4b_bitrate=self.m4b_bitrate.currentText(), assemble=self.assemble.isChecked())
         for k, v in vals.items():
             self.settings.setValue(k, v)
@@ -461,6 +471,7 @@ class Window(QMainWindow):
                '--voice', self.voice.currentText().strip(),
                '--chunk-size', str(self.chunk_size.value()),
                '--timeout', str(self.timeout.value()), '--retries', str(self.retries.value()),
+               '--chapter-silence', str(self.chapter_silence.value()),
                '--format', fmt]
         if fmt != 'wav':
             cmd.extend(['--bitrate', bitrate])

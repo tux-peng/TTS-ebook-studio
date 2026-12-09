@@ -22,13 +22,33 @@ On Artix Linux:
 
     sudo pacman -S python-pyqt6 ffmpeg
 
+For the archive builder, install optional RTF and cover support:
+
+    sudo pacman -S pandoc python-pillow
+
+Pandoc must support RTF input and `--sandbox` (tested with 3.1.11.1). Pillow is needed only when including a cover. EPUB/TXT import without a cover uses the standard library.
+
 Alternatively, install Python 3.8 or newer, PyQt6 in a compatible Python environment, and FFmpeg separately. FFmpeg needs the MP3, Speex or AAC encoder for the corresponding format. The CLI uses only Python's standard library for WAV conversion. Install `m4b-tool` separately for optional whole-book M4B assembly.
 
-Start your chosen TTS server, keep both Python scripts in the same directory, and launch:
+Start your chosen TTS server, keep all four application Python scripts in the same directory, and launch:
 
     python abm_to_audio_gui.py
 
 Choose an ABM archive, an output folder, the engine and voice, then select WAV, MP3, SPX (Speex), or M4B chapter output. The GUI defaults to SPX at 32k. Optionally assemble a complete chapter-marked M4B.
+
+## Create ABM archive
+
+Open the **Create ABM archive** tab to import a local EPUB, RTF or TXT file, review the detected chapters and save an Audiobook Maker project. No TTS server is needed to create the archive.
+
+- EPUB: reads the package metadata and XHTML/HTML spine in reading order. Each nonempty spine document becomes a chapter; its first H1–H3 heading is used as the title when present. Imports the declared cover if available. DRM-protected, fixed-layout/image-only and other unsupported formats are not supported.
+- TXT: detects numbered or named chapter headings (including Roman numerals and common front/back matter). UTF-8, BOM-marked UTF-16 and Windows-1252 fallback are supported. Text without recognizable headings becomes one chapter.
+- RTF: Pandoc converts the file to plain text locally, then the same chapter detection is used. Formatting is not preserved.
+- Edit title, author, language, chapter titles and narration text. Add, remove or reorder chapters, and choose or remove cover art. Review detected chapter boundaries and text before saving; EPUB documents may not correspond one-to-one to logical chapters.
+- **Save ABM archive** writes a ZIP with the `.abm` extension using the Audiobook Maker 1.0 manifest, UTF-8 chapter files under `chapters/`, and optional JPEG `cover.jpg`. **Use saved ABM in TTS tab** opens the exported book for conversion. Chapter 0 attribution is generated later by TTS, not stored in the source archive.
+
+Imports and exports are local and synchronous; large imports may briefly make the window unresponsive. Input files are limited to 64 MiB, EPUB expanded data to 128 MiB and 10,000 entries, and RTF conversion to 60 seconds. Covers are limited to 40 megapixels at export. The builder extracts readable text rather than reproducing the source layout, and does not perform AI rewriting.
+
+Run builder regression tests with `python -m unittest discover -s tests -p test_abm_builder.py -v`. The EPUB, RTF, TXT and cover tests were run on synthetic fixtures, and the exported manifest was checked against a user-provided example without committing its contents. The new PyQt6 tab has not been runtime-tested in the audit environment.
 
 ## Spoken TTS attribution (Chapter 0)
 

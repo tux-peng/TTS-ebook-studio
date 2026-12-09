@@ -18,9 +18,10 @@ from PyQt6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QFileDialog, QFormLayout,
     QGridLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit,
     QMainWindow, QMessageBox, QPlainTextEdit, QProgressBar,
-    QPushButton, QSpinBox, QVBoxLayout, QWidget
+    QPushButton, QSpinBox, QTabWidget, QVBoxLayout, QWidget
 )
 from PyQt6.QtCore import QUrl
+from abm_builder_gui import ArchiveBuilder
 
 BACKEND = Path(__file__).resolve().with_name('abm_to_audio.py')
 DEFAULT_URL = 'http://127.0.0.1:7861/v1/tts'
@@ -105,8 +106,12 @@ class Window(QMainWindow):
         self._update_assembly()
 
     def _build_ui(self):
+        self.tabs = QTabWidget()
+        self.setCentralWidget(self.tabs)
         root = QWidget()
-        self.setCentralWidget(root)
+        self.tabs.addTab(root, 'TTS conversion')
+        self.builder = ArchiveBuilder(self._use_created_archive, self)
+        self.tabs.addTab(self.builder, 'Create ABM archive')
         main = QVBoxLayout(root)
 
         source = QGroupBox('Book and output')
@@ -331,6 +336,14 @@ class Window(QMainWindow):
                 self._switching_engine = False
         except ValueError:
             pass
+
+    def _use_created_archive(self, path):
+        if self.runner is not None:
+            QMessageBox.warning(self, 'Conversion running', 'Finish or cancel the current conversion before selecting a new archive.')
+            return
+        self.archive.setText(str(path))
+        self._load_archive()
+        self.tabs.setCurrentIndex(0)
 
     def _browse_archive(self):
         path, _ = QFileDialog.getOpenFileName(self, 'Choose ABM archive',

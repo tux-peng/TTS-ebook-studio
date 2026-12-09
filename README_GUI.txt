@@ -7,7 +7,12 @@ Install on Artix Linux:
 Run:
     python abm_to_audio_gui.py
 
-Keep abm_to_audio.py beside abm_to_audio_gui.py.
+Keep abm_to_audio.py, abm_builder.py and abm_builder_gui.py beside abm_to_audio_gui.py.
+
+The Create ABM archive tab imports EPUB, RTF and TXT and exports an ABM ZIP.
+For RTF import and cover export, install optional dependencies:
+    sudo pacman -S pandoc python-pillow
+See README.md for chapter detection, limitations and usage.
 
 Preconfigured local TTS engines (all use POST /v1/tts):
     Supertonic   http://127.0.0.1:7788/v1/tts   F1, F2, F3, F4, M1, M2, M3, M4

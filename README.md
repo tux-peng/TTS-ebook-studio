@@ -40,7 +40,7 @@ An ABM file is a ZIP containing chapter text under `chapters/`, optionally order
 
 ## Important limitations
 
-This is an initial development snapshot. Use trusted ABM archives and trusted TTS endpoints: book text is sent to the selected server, and plain HTTP is not encrypted. Use a separate output directory per book. Use `--force` (or Force regeneration in the GUI) after changing book text, bitrate, or server model; completed chapters and assembled M4B files may otherwise be stale. Avoid simultaneous conversions in the same output folder.
+This is an initial development snapshot. Use trusted ABM archives and trusted TTS endpoints: book text is sent to the selected server, and plain HTTP is not encrypted. Use a separate output directory per book. Chapter and merged M4B caches automatically invalidate when source text, relevant settings, metadata, or audio content changes. Use `--force` (or Force regeneration in the GUI) if the server model changes without changing its URL or voice. Legacy sidecars are rebuilt automatically during normal conversion; existing valid chunk audio can be reused. Assemble-only mode requires verified chapter files generated with the matching archive and conversion settings; run normal conversion first if a chapter is stale or unverified. Moving the archive to a different path also invalidates completed output records. Avoid simultaneous conversions in the same output folder.
 
 See [AUDIT.md](AUDIT.md) for known defects and verification scope.
 

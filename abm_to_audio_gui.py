@@ -460,8 +460,6 @@ class Window(QMainWindow):
         self.log.clear()
         self.log.appendPlainText('Launching converter…')
         self.current_chapter = 0
-        self._switching_engine = False
-        self._active_engine = 'Qwen3'
         self.progress.setRange(0, 100)
         self.progress.setValue(0)
         self.progress_label.setText('Running…')

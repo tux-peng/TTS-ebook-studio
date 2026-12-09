@@ -1,5 +1,11 @@
 # Initial code audit
 
+## Follow-up fixes
+
+The three high-priority findings below have been addressed: engine selection no longer resets when a conversion starts; versioned chapter sidecars include archive identity, text digest, output settings, metadata and output SHA-256; merged M4B sidecars include ordered chapter identities and audio digests, cover, metadata, and assembly bitrate. Legacy sidecars are invalidated. Assemble-only requires matching verified chapter outputs and never synthesizes audio. Compressed encoding now uses a separate temporary WAV, and empty chapters fail instead of silently being skipped. A merged filename that would collide with a chapter receives a `_book` suffix.
+
+Regression tests: `python -m unittest discover -s tests -v` — five backend tests passed using mock synthesis, encoding and assembly; one GUI profile regression test was skipped because PyQt6 is unavailable. Both application scripts compile. Live GUI, TTS servers and real m4b-tool assembly remain unverified. Other findings below are retained as the historical audit; line numbers refer to the original snapshot.
+
 Scope: the two Python scripts and README_GUI.txt supplied in the initial ZIP, reviewed on 2026-12-09. Original files are imported byte-for-byte. This is a static review plus a limited local smoke test, not a security certification. Findings are not fixes.
 
 ## Verification performed
@@ -33,7 +39,7 @@ The converter sends chapter text to the configured HTTP(S) endpoint, potentially
 
 ## Suggested next steps
 
-1. Fix engine-profile persistence, output cache identity, and merged M4B invalidation.
+1. Engine-profile persistence, output cache identity, and merged M4B invalidation are fixed; verify GUI behavior and real merged M4B output on the target system.
 2. Add regression tests for edited chapters, changed bitrate, switching engines, malformed WAV/manifest, cancellation and assembly.
 3. Run a real integration test for each server setup (including custom URL and port) and inspect merged M4B chapters and cover.
 4. Verify distribution obligations of dependencies before a public release. The project owner has since selected the [Blue Oak Model License 1.0.0](LICENSE.md) (`BlueOak-1.0.0`).

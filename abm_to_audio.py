@@ -196,6 +196,39 @@ def load_chapters(z):
     return {}, [(i, Path(n).stem, n) for i, n in enumerate(files, 1)]
 
 
+def file_digest(path):
+    """Hash an audio file without loading the entire book into memory."""
+    digest = hashlib.sha256()
+    with path.open('rb') as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b''):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def cache_matches(audio, sidecar, identity):
+    try:
+        recorded = json.loads(sidecar.read_text(encoding='utf-8'))
+        return (audio.is_file() and audio.stat().st_size > 0
+                and recorded == {'identity': identity, 'audio_sha256': file_digest(audio)})
+    except (OSError, ValueError):
+        return False
+
+
+def record_cache(audio, sidecar, identity):
+    record = {'identity': identity, 'audio_sha256': file_digest(audio)}
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=sidecar.parent,
+                                         prefix=sidecar.name + '.', suffix='.tmp', delete=False) as stream:
+            temporary = Path(stream.name)
+            json.dump(record, stream, indent=2)
+            stream.write('\n')
+        temporary.replace(sidecar)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('archive', type=Path, help='Input .abm file')
@@ -247,26 +280,27 @@ def main():
             result = output / f'{stem}.{args.format}'
             complete_files.append(result)
             chapter_titles.append(title)
-            # A sidecar identifies the synthesis profile. Avoid silently reusing
-            # audio synthesized with a different voice, endpoint or chunk size.
+            # Read the source before considering completed audio for reuse.
             profile_file = output / f'{stem}.{args.format}.tts.json'
-            profile = {'url': args.url, 'voice': args.voice, 'chunk_size': args.chunk_size}
-            profile_matches = False
-            if profile_file.is_file():
-                try:
-                    profile_matches = json.loads(profile_file.read_text(encoding='utf-8')) == profile
-                except (OSError, ValueError):
-                    pass
-            if result.exists() and result.stat().st_size > 0 and (args.assemble_only or (not args.force and profile_matches)):
+            raw_content = z.read(member)
+            profile = {
+                'version': 2, 'archive': str(args.archive.resolve()),
+                'member': member, 'text_sha256': hashlib.sha256(raw_content).hexdigest(),
+                'url': args.url, 'voice': args.voice, 'chunk_size': args.chunk_size,
+                'format': args.format, 'bitrate': bitrate if args.format != 'wav' else None,
+                'book_title': meta.get('title', args.archive.stem),
+                'author': meta.get('author', ''), 'chapter_title': title, 'chapter_index': idx,
+            }
+            if (args.assemble_only or not args.force) and cache_matches(result, profile_file, profile):
                 print(f'[{idx}/{len(chapters)}] Skipping completed: {result.name}')
                 continue
             if args.assemble_only:
-                raise FileNotFoundError(f'Cannot assemble: missing completed chapter {result}')
-            content = z.read(member).decode('utf-8-sig')
+                raise ValueError(f'Cannot assemble: missing, stale or unverified chapter {result}; '
+                                 'run conversion with matching settings first')
+            content = raw_content.decode('utf-8-sig')
             texts = split_text(content, args.chunk_size)
             if not texts:
-                print(f'[{idx}/{len(chapters)}] Empty chapter: {title}', file=sys.stderr)
-                continue
+                raise ValueError(f'Empty chapter: {title}')
             cache_dir = output / '.tts_chunks' / stem
             cache_dir.mkdir(parents=True, exist_ok=True)
             print(f'[{idx}/{len(chapters)}] {title}: {len(texts)} chunks', flush=True)
@@ -289,26 +323,46 @@ def main():
                     temporary.write_bytes(data)
                     temporary.replace(target)
                 chunk_files.append(target)
-            wav_out = output / f'{stem}.wav'
-            combine_wavs(chunk_files, wav_out)
-            if args.format != 'wav':
-                encode_audio(wav_out, result, args.format, bitrate,
-                             meta.get('title', args.archive.stem),
-                             meta.get('author', ''), title, idx)
-                wav_out.unlink()
-            profile_file.write_text(json.dumps(profile, indent=2) + '\n', encoding='utf-8')
+            if args.format == 'wav':
+                combine_wavs(chunk_files, result)
+            else:
+                # Never overwrite a previously exported WAV while encoding another format.
+                with tempfile.TemporaryDirectory(prefix='abm_encode_', dir=output) as tmp_dir:
+                    wav_out = Path(tmp_dir) / 'chapter.wav'
+                    combine_wavs(chunk_files, wav_out)
+                    encode_audio(wav_out, result, args.format, bitrate,
+                                 meta.get('title', args.archive.stem),
+                                 meta.get('author', ''), title, idx)
+            record_cache(result, profile_file, profile)
             print(f'    Saved: {result}', flush=True)
         if args.assemble_m4b:
             for source in complete_files:
                 if not source.is_file() or source.stat().st_size == 0:
                     raise FileNotFoundError(f'Cannot assemble: missing chapter audio {source}')
             assembled = output / f"{safe_name(meta.get('title', args.archive.stem))}.m4b"
-            if assembled.exists() and not args.force:
-                print(f'Skipping existing assembled book: {assembled} (use --force to rebuild)')
+            # A book title may collide with the filename of an individual M4B chapter.
+            chapter_names = {source.name.casefold() for source in complete_files}
+            while assembled.name.casefold() in chapter_names:
+                assembled = assembled.with_name(assembled.stem + '_book.m4b')
+            cover = archive_cover(z, meta)
+            assembly_profile = {
+                'version': 2, 'archive': str(args.archive.resolve()),
+                'book_title': meta.get('title', args.archive.stem), 'author': meta.get('author', ''),
+                'bitrate': args.m4b_bitrate,
+                'cover_sha256': hashlib.sha256(cover).hexdigest() if cover else None,
+                'chapters': [{'file': source.name, 'title': title,
+                              'audio_sha256': file_digest(source),
+                              'profile_sha256': file_digest(source.with_suffix(source.suffix + '.tts.json'))}
+                             for source, title in zip(complete_files, chapter_titles)],
+            }
+            assembly_sidecar = assembled.with_suffix('.m4b.tts.json')
+            if not args.force and cache_matches(assembled, assembly_sidecar, assembly_profile):
+                print(f'Skipping existing assembled book: {assembled} (cache matches)')
             else:
                 assemble_m4b(complete_files, chapter_titles, assembled,
                              meta.get('title', args.archive.stem), meta.get('author', ''),
-                             args.m4b_bitrate, archive_cover(z, meta))
+                             args.m4b_bitrate, cover)
+                record_cache(assembled, assembly_sidecar, assembly_profile)
                 print(f'    Saved full audiobook: {assembled}', flush=True)
     print('Done.')
 

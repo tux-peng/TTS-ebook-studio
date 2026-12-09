@@ -19,7 +19,7 @@ class EngineProfileTests(unittest.TestCase):
         app = QApplication.instance() or QApplication([])
         with tempfile.TemporaryDirectory() as tmp:
             settings = QSettings(str(Path(tmp) / 'settings.ini'), QSettings.Format.IniFormat)
-            with patch.object(gui, 'QSettings', return_value=settings), patch.object(gui, 'Runner'):
+            with patch.object(gui, 'QSettings', return_value=settings), patch.object(gui, 'Runner') as runner:
                 window = gui.Window()
                 book = Path(tmp) / 'book.abm'
                 book.touch()
@@ -31,6 +31,9 @@ class EngineProfileTests(unittest.TestCase):
                 window._url_edited()
                 window.voice.setCurrentText('custom_voice')
                 window._start()
+                command = runner.call_args.args[0]
+                self.assertEqual(command[command.index('--engine') + 1], 'Kokoro')
+                self.assertEqual(command[command.index('--voice') + 1], 'custom_voice')
                 self.assertEqual(window._active_engine, 'Kokoro')
                 window._on_done(0, False)
                 window.engine.setCurrentText('Qwen3')

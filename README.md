@@ -30,7 +30,20 @@ Start your chosen TTS server, keep both Python scripts in the same directory, an
 
 Choose an ABM archive, an output folder, the engine and voice, then select WAV, MP3, SPX (Speex), or M4B chapter output. The GUI defaults to SPX at 32k. Optionally assemble a complete chapter-marked M4B.
 
+## Spoken TTS attribution (Chapter 0)
+
+Whole-book conversion automatically generates a separate `000_Chapter 0 - TTS Attribution` audio file in the selected format and places it first in the merged M4B. It says:
+
+> This audiobook has been generated with the {engine} TTS engine, using the {voice} voice.
+
+The GUI passes the selected engine and voice explicitly, including when the endpoint URL or port is customized. The CLI accepts `--engine` to name the engine independently of the URL. If omitted, it infers the engine from the preset ports (7788 Supertonic, 7860 Kokoro, 7861 Qwen3); on other ports it says "unknown". With an empty voice, the announcement says "server default" and the request still omits the voice field.
+
+Existing chapter numbering is unchanged. Select Chapter 0 in the GUI or use `--chapter 0` to generate just the announcement. Selecting an individual book chapter does not generate the announcement. Chapter 0 uses the normal audio cache and is regenerated when the attribution changes. To upgrade a previously converted book, run normal conversion with matching settings to add Chapter 0 and rebuild the merged audiobook; unchanged book chapters can be reused. Assemble-only requires a verified Chapter 0 and never sends TTS requests.
+
 ## Command-line examples
+
+    python abm_to_audio.py book.abm --url http://localhost:9000/v1/tts --engine Kokoro --voice af_heart --chapter 0
+
 
     python abm_to_audio.py book.abm --url http://127.0.0.1:7860/v1/tts --voice af_heart --format spx --bitrate 32k
     python abm_to_audio.py book.abm --url http://127.0.0.1:7788/v1/tts --voice F1 --format wav --assemble-m4b

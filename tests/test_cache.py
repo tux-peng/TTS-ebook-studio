@@ -54,13 +54,55 @@ class CacheTests(unittest.TestCase):
         with patch.object(sys, 'argv', ['abm_to_audio.py', str(self.book), '-o', str(self.out), *args]):
             cli.main()
 
+    def test_attribution_first_and_cache_invalidation(self):
+        args = ('--url', 'http://localhost:9000/custom', '--engine', 'Kokoro', '--voice', 'af_heart')
+        self.run_cli(*args, '--assemble-m4b')
+        self.assertEqual(self.tts.call_args_list[0].args[1],
+                         'This audiobook has been generated with the Kokoro TTS engine, using the af_heart voice.')
+        self.assertEqual(self.tts.call_args_list[0].args[4], 'af_heart')
+        paths, titles = self.merge.call_args.args[:2]
+        self.assertEqual([p.name for p in paths], ['000_Chapter 0 - TTS Attribution.wav', '001_One.wav'])
+        self.assertEqual(titles, ['Chapter 0 - TTS Attribution', 'One'])
+        self.run_cli(*args, '--assemble-m4b')
+        self.assertEqual(self.tts.call_count, 2)
+        self.assertEqual(self.merge.call_count, 1)
+        self.run_cli(*args, '--engine', 'Supertonic', '--assemble-m4b')
+        self.assertEqual(self.tts.call_count, 3)
+        self.assertEqual(self.merge.call_count, 2)
+        self.run_cli(*args, '--voice', 'af_bella', '--assemble-m4b')
+        self.assertEqual(self.tts.call_count, 5)
+        self.assertEqual(self.merge.call_count, 3)
+
+    def test_single_chapter_selection_and_defaults(self):
+        self.run_cli('--chapter', '1')
+        self.assertEqual(self.tts.call_count, 1)
+        intro = self.out / '000_Chapter 0 - TTS Attribution.wav'
+        self.assertFalse(intro.exists())
+        self.run_cli('--chapter', '0')
+        self.assertTrue(intro.exists())
+        self.assertEqual(self.tts.call_args.args[1],
+                         'This audiobook has been generated with the Qwen3 TTS engine, using the server default voice.')
+        self.assertIn('unknown TTS engine', cli.attribution_text('', 'http://localhost:9000/tts', ''))
+        self.assertIn('Supertonic TTS engine', cli.attribution_text('', 'http://localhost:7788/tts', 'F1'))
+        self.assertIn('Kokoro TTS engine', cli.attribution_text('', 'http://localhost:7860/tts', 'af_heart'))
+
+    def test_upgrade_requires_attribution_for_assemble_only(self):
+        self.run_cli('--chapter', '1')
+        with self.assertRaisesRegex(ValueError, 'stale or unverified'):
+            self.run_cli('--assemble-only')
+        self.assertEqual(self.tts.call_count, 1)
+        self.run_cli('--chapter', '0')
+        self.run_cli('--assemble-only')
+        self.assertEqual(self.tts.call_count, 2)
+        self.assertEqual(self.merge.call_count, 1)
+
     def test_text_edit_and_unchanged_cache(self):
         self.run_cli()
         self.run_cli()
-        self.assertEqual(self.tts.call_count, 1)
+        self.assertEqual(self.tts.call_count, 2)
         self.write_book(text='Updated chapter.')
         self.run_cli()
-        self.assertEqual(self.tts.call_count, 2)
+        self.assertEqual(self.tts.call_count, 3)
 
     def test_bitrate_metadata_and_preserved_wav(self):
         self.run_cli()
@@ -69,8 +111,8 @@ class CacheTests(unittest.TestCase):
         self.run_cli('--format', 'mp3', '--bitrate', '64k')
         self.write_book(author='Other')
         self.run_cli('--format', 'mp3', '--bitrate', '64k')
-        self.assertEqual(self.encode.call_count, 3)
-        self.assertEqual(self.tts.call_count, 1)
+        self.assertEqual(self.encode.call_count, 6)
+        self.assertEqual(self.tts.call_count, 2)
         self.assertEqual((self.out / '001_One.wav').read_bytes(), wav)
 
     def test_assembly_invalidation(self):
@@ -92,7 +134,7 @@ class CacheTests(unittest.TestCase):
         self.write_book(text='Updated chapter.')
         with self.assertRaisesRegex(ValueError, 'stale or unverified'):
             self.run_cli('--assemble-only')
-        self.assertEqual(self.tts.call_count, 1)
+        self.assertEqual(self.tts.call_count, 2)
 
     def test_legacy_sidecar_and_modified_audio(self):
         self.run_cli()
@@ -101,7 +143,7 @@ class CacheTests(unittest.TestCase):
         self.run_cli()
         (self.out / '001_One.wav').write_bytes(b'tampered')
         self.run_cli()
-        self.assertEqual(self.tts.call_count, 1)
+        self.assertEqual(self.tts.call_count, 2)
         self.assertTrue(cli.cache_matches(self.out / '001_One.wav', sidecar,
                                          json.loads(sidecar.read_text())['identity']))
 

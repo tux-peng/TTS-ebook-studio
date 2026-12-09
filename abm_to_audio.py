@@ -12,6 +12,7 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
+from urllib.parse import urlsplit
 import wave
 import zipfile
 from pathlib import Path
@@ -229,11 +230,20 @@ def record_cache(audio, sidecar, identity):
             temporary.unlink(missing_ok=True)
 
 
+def attribution_text(engine, url, voice):
+    if not engine:
+        port = urlsplit(url).port
+        engine = {7788: 'Supertonic', 7860: 'Kokoro', 7861: 'Qwen3'}.get(port, 'unknown')
+    return (f'This audiobook has been generated with the {engine} TTS engine, '
+            f'using the {voice or "server default"} voice.')
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('archive', type=Path, help='Input .abm file')
     p.add_argument('-o', '--output', type=Path, help='Output directory (default: archive stem + _audio)')
     p.add_argument('--url', default='http://127.0.0.1:7861/v1/tts')
+    p.add_argument('--engine', default='', help='Engine name for spoken attribution (defaults to preset port inference)')
     p.add_argument('--voice', default='', help='Optional TTS voice name sent as JSON voice field')
     p.add_argument('--chunk-size', type=int, default=650, help='Maximum characters per request (default: 650)')
     p.add_argument('--format', choices=('wav', 'mp3', 'spx', 'm4b'), default='wav',
@@ -242,7 +252,7 @@ def main():
                    help='Audio bitrate (default: mp3=192k, spx=32k, m4b=64k)')
     p.add_argument('--timeout', type=int, default=300, help='Timeout in seconds per TTS request')
     p.add_argument('--retries', type=int, default=3)
-    p.add_argument('--chapter', type=int, help='Only convert this chapter index (1=Introduction)')
+    p.add_argument('--chapter', type=int, help='Only convert this chapter index (0=TTS attribution, 1=first book chapter)')
     p.add_argument('--force', action='store_true', help='Regenerate completed output and all cached chunks')
     p.add_argument('--assemble-m4b', action='store_true',
                    help='After generating every chapter, merge them into a chapter-marked M4B using m4b-tool')
@@ -251,6 +261,8 @@ def main():
     p.add_argument('--m4b-bitrate', default='64k',
                    help='AAC bitrate for the assembled M4B (default: 64k)')
     args = p.parse_args()
+    args.engine = args.engine.strip()
+    args.voice = args.voice.strip()
     if args.assemble_only:
         args.assemble_m4b = True
     if args.assemble_m4b and args.chapter is not None:
@@ -270,6 +282,9 @@ def main():
         meta, chapters = load_chapters(z)
         if not chapters:
             p.error('No .txt chapter files found under chapters/ in the archive')
+        if args.chapter is not None and not 0 <= args.chapter <= len(chapters):
+            p.error(f'--chapter must be between 0 and {len(chapters)}')
+        chapters.insert(0, (0, 'Chapter 0 - TTS Attribution', None))
         print(f"Book: {meta.get('title', args.archive.stem)} | {len(chapters)} chapters")
         complete_files = []
         chapter_titles = []
@@ -282,7 +297,8 @@ def main():
             chapter_titles.append(title)
             # Read the source before considering completed audio for reuse.
             profile_file = output / f'{stem}.{args.format}.tts.json'
-            raw_content = z.read(member)
+            raw_content = (attribution_text(args.engine, args.url, args.voice).encode('utf-8')
+                           if member is None else z.read(member))
             profile = {
                 'version': 2, 'archive': str(args.archive.resolve()),
                 'member': member, 'text_sha256': hashlib.sha256(raw_content).hexdigest(),

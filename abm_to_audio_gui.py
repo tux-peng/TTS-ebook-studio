@@ -366,7 +366,9 @@ class Window(QMainWindow):
                     meta = {}
                     chapters = [{'title': Path(n).stem} for n in sorted(z.namelist())
                                 if n.startswith('chapters/') and n.lower().endswith('.txt')]
-            self.total_chapters = len(chapters)
+            self.total_chapters = len(chapters) + 1 if chapters else 0
+            if chapters:
+                self.chapter.addItem('000 — Chapter 0 - TTS Attribution', 0)
             for idx, ch in enumerate(chapters, 1):
                 self.chapter.addItem(f'{idx:03d} — {ch.get("title") or "Chapter " + str(idx)}', idx)
             self.book_info.setText(f'{meta.get("title", path.stem)}  ·  {meta.get("author", "Unknown author")}  ·  '
@@ -442,6 +444,7 @@ class Window(QMainWindow):
             return
         cmd = [sys.executable, '-u', str(BACKEND), str(archive),
                '--output', str(self._out_path()), '--url', url,
+               '--engine', self.engine.currentText(),
                '--voice', self.voice.currentText().strip(),
                '--chunk-size', str(self.chunk_size.value()),
                '--timeout', str(self.timeout.value()), '--retries', str(self.retries.value()),
@@ -476,18 +479,18 @@ class Window(QMainWindow):
         if match:
             current, total = map(int, match.groups())
             self.current_chapter = current
-            self.progress_label.setText(f'Chapter {current} of {total}')
+            self.progress_label.setText(f'Chapter {current} of {max(0, total - 1)}')
             if self.chapter.currentData() is not None:
                 self.progress.setValue(5)
             else:
-                self.progress.setValue(min(99, int((current-1) / max(1, total) * 100)))
+                self.progress.setValue(min(99, int(current / max(1, total) * 100)))
         elif re.search(r'^\s+Generating (\d+)/(\d+)', line):
             m = re.search(r'Generating (\d+)/(\d+)', line)
             n, total = map(int, m.groups())
             if self.chapter.currentData() is not None:
                 pct = int(n / max(1, total) * 100)
             else:
-                pct = int(((self.current_chapter - 1) + n / max(1, total)) /
+                pct = int((self.current_chapter + n / max(1, total)) /
                           max(1, self.total_chapters) * 100)
             self.progress.setValue(min(99, max(0, pct)))
         elif 'Assembling complete audiobook' in line:

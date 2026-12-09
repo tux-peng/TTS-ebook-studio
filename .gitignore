@@ -1,0 +1,22 @@
+# Python and local environment
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+.pytest_cache/
+
+# Book inputs and generated audio (keep personal content out of Git)
+*.abm
+*.wav
+*.mp3
+*.spx
+*.m4b
+*.m4a
+*.tts.json
+.tts_chunks/
+*_audio/
+*.partial
+*.tmp

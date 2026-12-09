@@ -42,4 +42,8 @@ An ABM file is a ZIP containing chapter text under `chapters/`, optionally order
 
 This is an initial development snapshot. Use trusted ABM archives and trusted TTS endpoints: book text is sent to the selected server, and plain HTTP is not encrypted. Use a separate output directory per book. Use `--force` (or Force regeneration in the GUI) after changing book text, bitrate, or server model; completed chapters and assembled M4B files may otherwise be stale. Avoid simultaneous conversions in the same output folder.
 
-See [AUDIT.md](AUDIT.md) for known defects and verification scope. No project license has been selected yet; publishing the repository does not grant an open-source license.
+See [AUDIT.md](AUDIT.md) for known defects and verification scope.
+
+## License
+
+This project is licensed under the [Blue Oak Model License 1.0.0](LICENSE.md) (SPDX: `BlueOak-1.0.0`). Third-party dependencies, TTS servers and models remain subject to their own licenses.

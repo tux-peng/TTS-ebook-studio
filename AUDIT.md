@@ -36,4 +36,4 @@ The converter sends chapter text to the configured HTTP(S) endpoint, potentially
 1. Fix engine-profile persistence, output cache identity, and merged M4B invalidation.
 2. Add regression tests for edited chapters, changed bitrate, switching engines, malformed WAV/manifest, cancellation and assembly.
 3. Run a real integration test for each server setup (including custom URL and port) and inspect merged M4B chapters and cover.
-4. Select a project license and verify distribution obligations of dependencies before a public release.
+4. Verify distribution obligations of dependencies before a public release. The project owner has since selected the [Blue Oak Model License 1.0.0](LICENSE.md) (`BlueOak-1.0.0`).

@@ -17,6 +17,8 @@ import wave
 import zipfile
 from pathlib import Path
 
+from audiocpp_support import DEFAULT_URL as AUDIOCPP_URL, MODEL_NAMES, speech_payload
+
 
 def safe_name(name):
     name = re.sub(r'[\\/:*?"<>|\x00-\x1f]', '_', name).strip(' .')
@@ -56,10 +58,8 @@ def split_text(text, limit):
     return chunks
 
 
-def fetch_wav(url, text, timeout, attempts, voice=None):
-    request_body = {'text': text}
-    if voice:
-        request_body['voice'] = voice
+def fetch_wav(url, text, timeout, attempts, voice=None, model=None):
+    request_body = speech_payload(text, voice, model)
     payload = json.dumps(request_body, ensure_ascii=False).encode('utf-8')
     req = urllib.request.Request(url, data=payload,
         headers={'Content-Type': 'application/json', 'Accept': 'audio/wav'}, method='POST')
@@ -256,7 +256,8 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('archive', type=Path, help='Input .abm file')
     p.add_argument('-o', '--output', type=Path, help='Output directory (default: archive stem + _audio)')
-    p.add_argument('--url', default='http://127.0.0.1:7861/v1/tts')
+    p.add_argument('--url', help='TTS endpoint (defaults to audio.cpp when --audio-model is set, otherwise legacy Qwen3)')
+    p.add_argument('--audio-model', default='', help='audio.cpp server model ID; omit to use the legacy API')
     p.add_argument('--engine', default='', help='Engine name for spoken attribution (defaults to preset port inference)')
     p.add_argument('--voice', default='', help='Optional TTS voice name sent as JSON voice field')
     p.add_argument('--chunk-size', type=int, default=650, help='Maximum characters per request (default: 650)')
@@ -279,7 +280,11 @@ def main():
     args = p.parse_args()
     if not 0 <= args.chapter_silence <= 60:
         p.error('--chapter-silence must be between 0 and 60 seconds')
+    args.audio_model = args.audio_model.strip()
+    args.url = args.url or (AUDIOCPP_URL if args.audio_model else 'http://127.0.0.1:7861/v1/tts')
     args.engine = args.engine.strip()
+    if args.audio_model and not args.engine:
+        args.engine = MODEL_NAMES.get(args.audio_model, args.audio_model)
     args.voice = args.voice.strip()
     if args.assemble_only:
         args.assemble_m4b = True
@@ -326,6 +331,9 @@ def main():
                 'book_title': meta.get('title', args.archive.stem),
                 'author': meta.get('author', ''), 'chapter_title': title, 'chapter_index': idx,
             }
+            if args.audio_model:
+                profile['audio_model'] = args.audio_model
+                profile['api'] = 'audio.cpp'
             if (args.assemble_only or not args.force) and cache_matches(result, profile_file, profile):
                 print(f'[{idx}/{len(chapters)}] Skipping completed: {result.name}')
                 continue
@@ -343,6 +351,10 @@ def main():
             for n, chunk in enumerate(texts, 1):
                 # Cache identity includes server URL and text to avoid stale audio after edits.
                 digest = hashlib.sha256((args.url + '\n' + args.voice + '\n' + chunk).encode('utf-8')).hexdigest()[:16]
+                if args.audio_model:
+                    identity = json.dumps(['audio.cpp', args.url, args.audio_model, args.voice, chunk],
+                                          ensure_ascii=False, separators=(',', ':'))
+                    digest = hashlib.sha256(identity.encode('utf-8')).hexdigest()[:16]
                 target = cache_dir / f'{n:04d}_{digest}.wav'
                 usable = False
                 if target.exists() and not args.force:
@@ -353,7 +365,10 @@ def main():
                         pass
                 if not usable:
                     print(f'    Generating {n}/{len(texts)} ({len(chunk)} characters)', flush=True)
-                    data = fetch_wav(args.url, chunk, args.timeout, args.retries, args.voice)
+                    if args.audio_model:
+                        data = fetch_wav(args.url, chunk, args.timeout, args.retries, args.voice, args.audio_model)
+                    else:
+                        data = fetch_wav(args.url, chunk, args.timeout, args.retries, args.voice)
                     temporary = target.with_suffix('.tmp')
                     temporary.write_bytes(data)
                     temporary.replace(target)

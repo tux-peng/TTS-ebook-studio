@@ -20,3 +20,7 @@ venv/
 *_audio/
 *.partial
 *.tmp
+
+# Local audio.cpp weights and config
+*.gguf
+studio-server.json

@@ -33,7 +33,7 @@ class CacheTests(unittest.TestCase):
             z.writestr('cover.jpg', cover)
 
     @staticmethod
-    def wav(url, text, timeout, attempts, voice):
+    def wav(url, text, timeout, attempts, voice, model=None):
         buf = io.BytesIO()
         with wave.open(buf, 'wb') as w:
             w.setnchannels(1)
@@ -127,6 +127,16 @@ class CacheTests(unittest.TestCase):
             with self.subTest(value=value), self.assertRaises(SystemExit):
                 self.run_cli('--chapter-silence', value)
         self.assertEqual(self.tts.call_count, 0)
+
+    def test_audiocpp_model_switch_invalidates_cache(self):
+        self.run_cli('--audio-model', 'qwen3-0.6b', '--voice', 'Ryan', '--assemble-m4b')
+        self.assertEqual(self.tts.call_count, 2)
+        self.run_cli('--audio-model', 'qwen3-0.6b', '--voice', 'Ryan', '--assemble-m4b')
+        self.assertEqual(self.tts.call_count, 2)
+        self.run_cli('--audio-model', 'qwen3-1.7b', '--voice', 'Ryan', '--assemble-m4b')
+        self.assertEqual(self.tts.call_count, 4)
+        self.assertEqual(self.merge.call_count, 2)
+        self.assertEqual(self.tts.call_args.args[-1], 'qwen3-1.7b')
 
     def test_text_edit_and_unchanged_cache(self):
         self.run_cli()

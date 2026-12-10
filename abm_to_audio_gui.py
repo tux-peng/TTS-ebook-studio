@@ -22,6 +22,7 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtCore import QUrl
 from abm_builder_gui import ArchiveBuilder
+from audiocpp_support import GUI_PRESETS, DEFAULT_URL as AUDIOCPP_URL
 
 BACKEND = Path(__file__).resolve().with_name('abm_to_audio.py')
 DEFAULT_URL = 'http://127.0.0.1:7861/v1/tts'
@@ -30,6 +31,10 @@ ENGINE_PRESETS = {
     'Kokoro': {'port': 7860, 'voices': ['af_heart', 'af_bella', 'af_sarah', 'am_adam', 'am_michael', 'bf_emma', 'bm_george'], 'default': 'af_heart'},
     'Qwen3': {'port': 7861, 'voices': ['Ryan', 'Vivian', 'Serena', 'Aiden', 'Dylan', 'Eric', 'Ono_Anna', 'Sohee'], 'default': 'Ryan'},
 }
+
+ENGINE_PRESETS = {**GUI_PRESETS, **ENGINE_PRESETS}
+DEFAULT_ENGINE = 'audio.cpp - Kokoro 82M'
+
 
 def endpoint_with_port(endpoint, port):
     raw = endpoint.strip()
@@ -94,12 +99,12 @@ class Window(QMainWindow):
         super().__init__()
         self.setWindowTitle('ABM Audiobook TTS Studio')
         self.resize(850, 780)
-        self.settings = QSettings('LocalTools', 'ABM TTS Studio')
+        self.settings = QSettings('LocalTools', 'ABM TTS Studio audio.cpp')
         self.runner = None
         self.total_chapters = 0
         self.current_chapter = 0
         self._switching_engine = False
-        self._active_engine = 'Qwen3'
+        self._active_engine = DEFAULT_ENGINE
         self._build_ui()
         self._restore_settings()
         self._update_format()
@@ -138,24 +143,27 @@ class Window(QMainWindow):
 
         endpoint_box = QGroupBox('Text-to-speech server')
         endpoint_form = QFormLayout(endpoint_box)
-        self.url = QLineEdit(DEFAULT_URL)
-        self.url.setPlaceholderText('http://127.0.0.1:7861/v1/tts')
+        self.url = QLineEdit(AUDIOCPP_URL)
+        self.url.setPlaceholderText(AUDIOCPP_URL)
         self.engine = QComboBox()
         self.engine.addItems(ENGINE_PRESETS)
-        self.engine.setCurrentText('Qwen3')
+        self.engine.setCurrentText(DEFAULT_ENGINE)
         self.engine.currentTextChanged.connect(self._engine_changed)
         endpoint_form.addRow('TTS engine:', self.engine)
         endpoint_form.addRow('Endpoint URL:', self.url)
         self.port = QSpinBox()
         self.port.setRange(1, 65535)
-        self.port.setValue(7861)
+        self.port.setValue(8080)
         self.port.valueChanged.connect(self._port_changed)
         self.url.editingFinished.connect(self._url_edited)
         endpoint_form.addRow('Port (editable):', self.port)
+        self.audio_model = QLineEdit()
+        self.audio_model.setToolTip('Model ID registered in audio.cpp server config. Editable for custom server IDs.')
+        endpoint_form.addRow('audio.cpp model ID:', self.audio_model)
         self.voice = QComboBox()
         self.voice.setEditable(True)
-        self.voice.addItems(ENGINE_PRESETS['Qwen3']['voices'])
-        self.voice.setCurrentText(ENGINE_PRESETS['Qwen3']['default'])
+        self.voice.addItems(ENGINE_PRESETS[DEFAULT_ENGINE]['voices'])
+        self.voice.setCurrentText(ENGINE_PRESETS[DEFAULT_ENGINE]['default'])
         self.voice.setToolTip('Choose a preset or type any voice accepted by your TTS server.')
         endpoint_form.addRow('Voice (editable):', self.voice)
         self.chunk_size = QSpinBox()
@@ -259,13 +267,14 @@ class Window(QMainWindow):
         self.engine_profiles = {}
         for name, preset in ENGINE_PRESETS.items():
             self.engine_profiles[name] = {
-                'url': str(self.settings.value(f'engine/{name}/url', f'http://127.0.0.1:{preset["port"]}/v1/tts')),
+                'url': str(self.settings.value(f'engine/{name}/url', preset.get('url', f'http://127.0.0.1:{preset["port"]}/v1/tts'))),
+                'model': str(self.settings.value(f'engine/{name}/model', preset.get('model', ''))),
                 'port': int(self.settings.value(f'engine/{name}/port', preset['port'])),
                 'voice': str(self.settings.value(f'engine/{name}/voice', preset['default'])),
             }
-        selected = str(self.settings.value('engine', 'Qwen3'))
+        selected = str(self.settings.value('engine', DEFAULT_ENGINE))
         if selected not in ENGINE_PRESETS:
-            selected = 'Qwen3'
+            selected = DEFAULT_ENGINE
         self._switching_engine = True
         self.engine.setCurrentText(selected)
         self._active_engine = selected
@@ -306,6 +315,7 @@ class Window(QMainWindow):
             'url': self.url.text().strip(),
             'port': self.port.value(),
             'voice': self.voice.currentText().strip(),
+            'model': self.audio_model.text().strip(),
         }
 
     def _apply_profile(self, name):
@@ -313,6 +323,8 @@ class Window(QMainWindow):
         self._switching_engine = True
         self.url.setText(profile['url'])
         self.port.setValue(profile['port'])
+        self.audio_model.setText(profile['model'])
+        self.audio_model.setEnabled(bool(ENGINE_PRESETS[name].get('model')))
         self.voice.clear()
         self.voice.addItems(ENGINE_PRESETS[name]['voices'])
         self.voice.setCurrentText(profile['voice'])
@@ -473,6 +485,12 @@ class Window(QMainWindow):
                '--timeout', str(self.timeout.value()), '--retries', str(self.retries.value()),
                '--chapter-silence', str(self.chapter_silence.value()),
                '--format', fmt]
+        if ENGINE_PRESETS[self.engine.currentText()].get('model'):
+            model = self.audio_model.text().strip()
+            if not model:
+                QMessageBox.warning(self, 'Missing model ID', 'Enter the registered audio.cpp model ID.')
+                return
+            cmd.extend(['--audio-model', model])
         if fmt != 'wav':
             cmd.extend(['--bitrate', bitrate])
         if self.assemble.isChecked():

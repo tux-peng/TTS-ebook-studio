@@ -1,0 +1,127 @@
+[
+  {
+    "name": "VoxCPM2",
+    "id": "voxcpm2",
+    "family": "voxcpm2",
+    "file": "VoxCPM2-GGUF/voxcpm2-q8_0.gguf",
+    "voices": [
+      ""
+    ],
+    "package_directory": false
+  },
+  {
+    "name": "NeuTTS 2E",
+    "id": "neutts",
+    "family": "neutts",
+    "file": "NeuTTS-2E-GGUF/neutts-2e-orig.gguf",
+    "voices": [
+      "emily",
+      "dave",
+      "greta",
+      "jo",
+      "juliette",
+      "mateo",
+      "paul",
+      "sophie",
+      "steven"
+    ],
+    "package_directory": false
+  },
+  {
+    "name": "Kokoro 82M",
+    "id": "kokoro",
+    "family": "kokoro_tts",
+    "file": "Kokoro-82M-GGUF/kokoro-82m-q8_0.gguf",
+    "voices": [
+      "af_heart",
+      "af_bella",
+      "af_sarah",
+      "am_adam",
+      "am_michael",
+      "bf_emma",
+      "bm_george"
+    ],
+    "package_directory": false
+  },
+  {
+    "name": "MagpieTTS Multilingual 357M",
+    "id": "magpie",
+    "family": "magpie_tts",
+    "file": "MagpieTTS-Multilingual-357M-GGUF/magpie-tts-multilingual-357m-q8_0.gguf",
+    "voices": [
+      "Sofia"
+    ],
+    "package_directory": true
+  },
+  {
+    "name": "Supertonic 3",
+    "id": "supertonic",
+    "family": "supertonic",
+    "file": "Supertonic-3-GGUF/supertonic-3-q8_0.gguf",
+    "voices": [
+      "F1",
+      "F2",
+      "F3",
+      "F4",
+      "M1",
+      "M2",
+      "M3",
+      "M4"
+    ],
+    "package_directory": false
+  },
+  {
+    "name": "Qwen3-TTS 1.7B CustomVoice",
+    "id": "qwen3-1.7b",
+    "family": "qwen3_tts",
+    "file": "Qwen3-TTS-12Hz-1.7B-CustomVoice-GGUF/qwen3-tts-12hz-1.7b-customvoice-q8_0.gguf",
+    "voices": [
+      "Ryan",
+      "Vivian",
+      "Serena",
+      "Aiden",
+      "Dylan",
+      "Eric",
+      "Ono_Anna",
+      "Sohee"
+    ],
+    "package_directory": false
+  },
+  {
+    "name": "Audio8 TTS Realistic 0.6B",
+    "id": "audio8",
+    "family": "audio8_tts",
+    "file": "Audio8-TTS-Realistic-0.6B-GGUF/audio8-tts-realistic-0.6b-q8_0.gguf",
+    "voices": [
+      ""
+    ],
+    "package_directory": true
+  },
+  {
+    "name": "Chatterbox Turbo",
+    "id": "chatterbox-turbo",
+    "family": "chatterbox_turbo",
+    "file": "Chatterbox-Turbo-GGUF/chatterbox-turbo-q8_0.gguf",
+    "voices": [
+      ""
+    ],
+    "package_directory": false
+  },
+  {
+    "name": "Qwen3-TTS 0.6B CustomVoice",
+    "id": "qwen3-0.6b",
+    "family": "qwen3_tts",
+    "file": "Qwen3-TTS-12Hz-0.6B-CustomVoice-GGUF/qwen3-tts-12hz-0.6b-customvoice-q8_0.gguf",
+    "voices": [
+      "Ryan",
+      "Vivian",
+      "Serena",
+      "Aiden",
+      "Dylan",
+      "Eric",
+      "Ono_Anna",
+      "Sohee"
+    ],
+    "package_directory": false
+  }
+]

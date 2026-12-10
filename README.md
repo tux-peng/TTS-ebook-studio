@@ -4,6 +4,52 @@ ABM Audiobook TTS Studio is a PyQt6 desktop application and Python command-line 
 
 **AI attribution:** ChatGPT (OpenAI) and Grok (xAI) were used to develop this project. ChatGPT also assisted with the initial repository documentation and code audit.
 
+## audio.cpp branch
+
+This experimental branch adds the native [audio.cpp server](https://github.com/0xShug0/audio.cpp/tree/main/app/server) transport. The GUI defaults to audio.cpp Kokoro 82M, offers all nine installed models and retains the three legacy server profiles. Settings are stored separately from main; each profile remembers its endpoint, port, model ID and voice.
+
+### Start your existing audio.cpp build
+
+From your audio.cpp checkout, generate a config with the absolute path to this studio checkout:
+
+```bash
+python /path/to/TTS-ebook-studio/audiocpp_support.py \
+  --models-root "$PWD/build/bin/models" --backend cpu > studio-server.json
+./build/bin/audiocpp_server --config studio-server.json
+```
+
+The generator validates the nine supplied GGUF filenames. It uses package directories for Magpie and Audio8, so preserve any sidecar files. It does not download weights. Choose a backend supported by your build, e.g. `--backend cuda` or `--backend vulkan`. The server binds to localhost:8080, lazy-loads models and keeps at most one loaded model. Override `--port` and update the GUI if needed. If the executable is missing, build the upstream audiocpp_server target.
+
+```bash
+curl --fail-with-body http://127.0.0.1:8080/v1/models
+curl --fail-with-body http://127.0.0.1:8080/v1/audio/speech \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"kokoro","input":"Hello from audio.cpp.","voice":"af_heart"}' -o test.wav
+```
+
+| Engine | Registered model ID | Suggested voice |
+|---|---|---|
+| VoxCPM2 | voxcpm2 | server default |
+| NeuTTS 2E | neutts | emily |
+| Kokoro 82M | kokoro | af_heart |
+| MagpieTTS Multilingual 357M | magpie | Sofia |
+| Supertonic 3 | supertonic | F1 |
+| Qwen3-TTS 1.7B CustomVoice | qwen3-1.7b | Ryan |
+| Audio8 TTS Realistic 0.6B | audio8 | server default |
+| Chatterbox Turbo | chatterbox-turbo | server default |
+| Qwen3-TTS 0.6B CustomVoice | qwen3-0.6b | Ryan |
+
+Select the corresponding audio.cpp engine in the TTS tab. Profiles use `/v1/audio/speech` and the model/input JSON contract. The CLI uses `--audio-model` to select the audio.cpp protocol, e.g.:
+
+```bash
+python abm_to_audio.py book.abm --audio-model supertonic --voice F1
+python abm_to_audio.py book.abm --audio-model qwen3-0.6b --voice Ryan --format spx
+```
+
+Without `--audio-model`, the CLI retains the original legacy API and default URL. For models supporting voice cloning, optionally configure a server-side library using `--voice-dir /path/to/voices` when generating the config. See the upstream [voice documentation](https://github.com/0xShug0/audio.cpp/tree/main/app/server) for the reference WAV and prompt_text format. Type the configured reference or preset name into the GUI only for models supporting it. A blank voice uses the server default; not every model supports arbitrary voice IDs. Use a fixed built-in or configured reference voice for consistent narration when supported. Model ID and protocol are included in both chapter and speech chunk caches. Force regeneration after changing weights or voice presets without changing IDs.
+
+The actual server and GGUF files are not bundled. Live inference, GUI and backend compatibility have not been verified on the user's build. The presence of a GGUF alone does not prove all model sidecars or backend support are available. Inspect server logs and upstream model docs if loading fails. Regression tests are included; run `python -m unittest discover -s tests -v` locally.
+
 ## Supported server setups
 
 The application was designed to work with these server installations:
@@ -30,7 +76,7 @@ Pandoc must support RTF input and `--sandbox` (tested with 3.1.11.1). Pillow is 
 
 Alternatively, install Python 3.8 or newer, PyQt6 in a compatible Python environment, and FFmpeg separately. FFmpeg needs the MP3, Speex or AAC encoder for the corresponding format. The CLI uses only Python's standard library for WAV conversion. Install `m4b-tool` separately for optional whole-book M4B assembly.
 
-Start your chosen TTS server, keep all four application Python scripts in the same directory, and launch:
+Start your chosen TTS server, keep the application Python scripts and audiocpp_models.json in the same directory, and launch:
 
     python abm_to_audio_gui.py
 

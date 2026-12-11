@@ -1,8 +1,20 @@
 # TTS ebook studio
 
-ABM Audiobook TTS Studio is a PyQt6 desktop application and Python command-line converter that turns Audiobook Maker `.abm` archives into chapter audio using an HTTP text-to-speech server.
+ABM Audiobook TTS Studio is a desktop application and Python command-line converter that turns Audiobook Maker `.abm` archives into chapter audio using an HTTP text-to-speech server.
 
 **AI attribution:** ChatGPT (OpenAI) and Grok (xAI) were used to develop this project. ChatGPT also assisted with the initial repository documentation and code audit.
+
+## wxPython migration branch (experimental)
+
+This branch starts the transition from PyQt6 to wxPython/wxWidgets, based on the audio.cpp branch. Launch the new native desktop interface with:
+
+```bash
+python abm_to_audio_wx.py
+```
+
+On Artix/Arch Linux: `sudo pacman -S python-wxpython ffmpeg`. For RTF and cover support, also install Pandoc and Pillow. On Windows and macOS, use a supported Python installation and `python -m pip install -r requirements-wx.txt`, then install FFmpeg separately and add it to PATH. On Linux prefer the distribution's wxPython package if available. See [WX_MIGRATION.md](WX_MIGRATION.md) for platform notes, features, licensing and verification steps.
+
+The new launcher does not import PyQt6. The original Qt launcher is still included as a fallback; its setup instructions below refer to that launcher. Both front ends use the same CLI converter, audio.cpp catalog and ABM import/export core. wxPython settings are separate from existing Qt settings; re-enter customized server profiles the first time. No license changes were made.
 
 ## audio.cpp branch
 

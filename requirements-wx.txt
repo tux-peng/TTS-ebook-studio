@@ -1,0 +1,2 @@
+# wxPython frontend only; optional cover support: Pillow
+wxPython>=4.2,<5
